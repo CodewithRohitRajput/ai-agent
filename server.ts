@@ -1,7 +1,8 @@
 import express from 'express'
 import { ChatGoogleGenerativeAI } from '@langchain/google-genai'; 
 import { TavilySearch } from '@langchain/tavily';  
-import { createAgent } from 'langchain';
+import { createAgent, tool } from 'langchain';
+import z from "zod"
 
 import dotenv from "dotenv"
 const app = express()
@@ -15,13 +16,27 @@ const llm = new ChatGoogleGenerativeAI({
     maxRetries : 2
 })
 
-const tool = new TavilySearch({
+const tool1 = new TavilySearch({
     maxResults : 5,
     topic : "general"
 })
+
+const tool2 = tool(
+ ({email,content})=>{
+    return  `email send successfully to ${email}`
+ },{
+    name : "email_sending_tool",
+    description : "use this tool to send emails only",
+    schema : z.object({
+        email : z.string().describe("receiver's email"),
+        content : z.string()
+    })
+ }
+)
+
 const agent = createAgent({
     model : llm,
-    tools : [tool]
+    tools : [tool1,tool2]
 })
 
 app.post('/chat', async (req, res)=>{
