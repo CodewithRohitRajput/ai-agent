@@ -3,7 +3,7 @@ import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { TavilySearch } from '@langchain/tavily';  
 import { createAgent, tool } from 'langchain';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
-import { MessagesAnnotation, StateGraph } from '@langchain/langgraph';
+import { MessagesAnnotation, StateGraph, MemorySaver } from '@langchain/langgraph';
 import z from "zod"
 import dotenv from "dotenv"
 
@@ -33,6 +33,7 @@ const tool2 = tool(
  }
 )
 
+const checkpointer = new MemorySaver()
 
 // langraph
 
@@ -56,7 +57,8 @@ const agentNode = async (state : any) => {
 }
 
 const shouldContinue = (state) => {
-    if(state.messages.tool_calls.length > 0){
+
+    if(state.messages[state.messages.length-1].tool_calls.length > 0){
         return "toolNode"
     }else{
         return "__end__"
@@ -69,7 +71,7 @@ const graph = new StateGraph(MessagesAnnotation)
 .addEdge("__start__","agentNode")
 .addConditionalEdges("agentNode",shouldContinue)
 .addEdge("toolNode","agentNode")
-.compile()
+.compile({checkpointer})
 
 // const agent = createAgent({
 //     model : llm,
@@ -99,7 +101,11 @@ app.post('/chat', async (req, res)=>{
                  content : prompt
             }
         ]
-    })
+    },
+    {
+        configurable : {thread_id : "user_123"}
+    }
+)
 
     return  res.json(result.messages.at(-1).content)
 })
