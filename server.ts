@@ -3,9 +3,10 @@ import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { TavilySearch } from '@langchain/tavily';  
 import { createAgent, tool } from 'langchain';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
-import { MessagesAnnotation, StateGraph, MemorySaver } from '@langchain/langgraph';
+import {Command, MessagesAnnotation, StateGraph, MemorySaver, interrupt } from '@langchain/langgraph';
 import z from "zod"
 import dotenv from "dotenv"
+
 
 const app = express()
 const port = 8000;
@@ -22,6 +23,14 @@ const tool1 = new TavilySearch({
 
 const tool2 = tool(
  ({email,content})=>{
+    const decision = interrupt({
+        message : "do you want to approve this mail ?",
+        email : email,
+        content : content
+    })
+    if(!decision.approved){
+        return "email rejected. It was not sent"
+    }
     return  `email send successfully to ${email}`
  },{
     name : "email_sending_tool",
@@ -33,7 +42,8 @@ const tool2 = tool(
  }
 )
 
-const checkpointer = new MemorySaver()
+const client = new MongoClient("mongodb://localhost:27017/ai-agent-lr")
+const checkpointer = new MongoDBSaver({client})
 
 // langraph
 
@@ -56,7 +66,7 @@ const agentNode = async (state : any) => {
     }
 }
 
-const shouldContinue = (state) => {
+const shouldContinue = (state : any) => {
 
     if(state.messages[state.messages.length-1].tool_calls.length > 0){
         return "toolNode"
@@ -107,7 +117,30 @@ app.post('/chat', async (req, res)=>{
     }
 )
 
+
+
+
     return  res.json(result.messages.at(-1).content)
+})
+
+
+app.post('/approve', async(req,res)=>{
+
+    const {approved} = req.body;
+
+    const result = await graph.invoke(
+        new Command({
+            resume : {
+                approved : approved
+            }
+        }),
+        {
+            configurable : {
+                thread_id : "user_123"
+            }
+        }
+    )
+    return res.json(result)
 })
 
 app.listen(port,()=>{
