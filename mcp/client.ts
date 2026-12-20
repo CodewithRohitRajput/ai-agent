@@ -30,6 +30,7 @@ async function start(){
     await client.connect(transport)
 
     const {tools} = await client.listTools()
+    
         llm.bindTools(
             tools.map(t=>({
                 type : "function",
