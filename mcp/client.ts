@@ -43,6 +43,27 @@ async function start(){
 }
 
 
+app.post("/chat", async (req,res)=>{
+    const {prompt} = req.body;
+
+    const result = await llm.invoke([
+        {
+            role : "human",
+            content : prompt
+        }
+    ])
+
+    if(result.tool_calls.length){
+        const tool = result.tool_calls[0]
+        const result = await client.callTool({
+            name : tool.name,
+            arguments : tool.args
+        })
+        return res.json(result.content[0].text)
+    }
+    return res.json(result.content)
+})
+
 
 app.listen(port,()=>{
     console.log("server is running ")
